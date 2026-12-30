@@ -147,6 +147,7 @@ impl App {
             // The menu has the keyboard at the moment.
             Act::Keyboard(id) => self.type_with(if self.before != 0 { self.before } else { wins::foreground() }, id),
 
+            Act::App(id) if at.slot == Slot::Bar(Island::Apps) && self.st.opens_here(&id, at.monitor) => self.launch_on(id, at.monitor),
             Act::App(id) if at.slot == Slot::Bar(Island::Apps) && self.st.cfg.bar.several == Several::Show && self.windows_of(&id, at.monitor).len() > 1 => {
                 let w = What::Windows(id);
                 // Those that pointing has brought stay with the first click.
@@ -181,6 +182,7 @@ impl App {
                 });
             }
             Act::Document(id, file) => self.open_files(id, vec![file]),
+            Act::NewWindow(id) if self.st.cfg.bar.open_here && self.st.bars.len() > 1 && !id.starts_with("steam:") => self.launch_on(id, at.monitor),
             Act::NewWindow(id) => self.launch(id, false),
             Act::Pin(id) => {
                 let mut v = self.st.pins().to_vec();
@@ -887,6 +889,22 @@ impl App {
                 util::run(&program, &args, admin);
             } else {
                 apps::launch(&id, admin);
+            }
+        });
+    }
+    /// Another window of an app, on this screen. Browsers like to put it next to the ones they have, so it is brought over.
+    fn launch_on(&mut self, id: String, monitor: isize) {
+        self.expect();
+        self.close(false);
+        self.starts(&id);
+        self.bring_here(&id, monitor);
+        let profile = self.st.profile(&id).cloned();
+        util::thread("launch", move || {
+            if let Some(p) = profile {
+                let (program, args) = p.start();
+                util::run_on(&program, &args, monitor);
+            } else {
+                apps::launch_on(&id, monitor);
             }
         });
     }

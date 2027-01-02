@@ -866,10 +866,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     }
                     ask = host.restart.tick(bar, first == Some(h), &host.icons, window_pid);
                     if back {
-                        // Even an icon already here may have missed a change while Explorer was first.
-                        // Ask its callback window once for this recovery, not at each ordinary timer tick.
+                        // Only those without an icon. The others would take theirs away first, and if Explorer comes to the
+                        // front again right then, the new one goes there and is lost to us.
                         let more = host.missing();
-                        ask = smooth_core::tray_refresh::after_raise(std::mem::take(&mut ask), more, host.icons.iter().map(|i| i.hwnd), std::process::id(), window_pid(bar), window_pid);
+                        ask.extend(more.into_iter().filter(|w| !ask.contains(w)).collect::<Vec<_>>());
                     }
                     (n != host.icons.len()).then(|| (host.post.clone(), host.icons.clone()))
                 });
